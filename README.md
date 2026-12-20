@@ -3,12 +3,13 @@
 <a href="https://github.com/antoncuranz/unifi-os-server/pkgs/container/unifi-os-server"><img src="https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fgithub.com%2Fantoncuranz%2Funifi-os-server%2Fpkgs%2Fcontainer%2Funifi-os-server&search=(%3Fs)%3Cspan%5B%5E%3E%5D*%3E%5Cs*Total%5Cs%2Bdownloads%5Cs*%3C%2Fspan%3E.*%3F%3Ch3%5B%5E%3E%5D*%3E%5Cs*(%5B0-9%5D%5B0-9.%2C%5D*%5Cs*%5BKM%5D%3F)%5Cs*%3C%2Fh3%3E&replace=%241&logo=github&label=Downloads&cacheSeconds=3600"></a>
 <a href="https://github.com/antoncuranz/unifi-os-server/actions/workflows/build-image.yaml"><img src="https://img.shields.io/github/actions/workflow/status/antoncuranz/unifi-os-server/build-image.yaml?logo=githubactions&logoColor=white&label=Actions"></a>
 
-Run [UniFi OS Server](https://blog.ui.com/article/introducing-unifi-os-server) directly in Docker, Podman or Kubernetes.
+Run [UniFi OS Server](https://blog.ui.com/article/introducing-unifi-os-server) directly in Podman or Docker.
 
-This is a fork of [lemker/unifi-os-server](https://github.com/lemker/unifi-os-server). It differs in two ways:
+This is a fork of [lemker/unifi-os-server](https://github.com/lemker/unifi-os-server). It differs in three ways:
 
 - It runs under Podman without privileges, for example as a [VyOS](#vyos) container. See [Podman](#podman).
 - It extracts the `uosserver` base image from Ubiquiti's installer itself instead of using lemker's. See [What is the difference between images?](#what-is-the-difference-between-images)
+- It drops the Home Assistant app and the Kubernetes manifests.
 
 > The **UniFi OS Server is the new standard for self-hosting UniFi**, replacing the legacy UniFi Network Server. While the Network Server provided basic hosting functionality, it lacked support for key UniFi OS features like Organizations, IdP Integration, or Site Magic SD-WAN. With a fully unified operating system, UniFi OS Server now delivers the same management experience as UniFi-native–including CloudKeys, Cloud Gateways, and Official UniFi Hosting–and is fully compatible with Site Manager for centralized, multi-site control.
 >
@@ -41,7 +42,7 @@ podman run -d --name unifi-os-server \
 
 Add further ports from the [port table](#ports) as needed. Stop the container with a timeout long enough for systemd to shut its databases down cleanly, which takes about 30–45 seconds: `podman stop -t 120 unifi-os-server`.
 
-With `--entrypoint /sbin/init` instead of `--systemd=always`, Podman detects systemd itself and the image's entrypoint script is skipped. Only the script's Home Assistant mounts and Synology overrides (`HARDWARE_PLATFORM`) depend on it; the rest of the setup runs as `uos-setup.service` either way.
+With `--entrypoint /sbin/init` instead of `--systemd=always`, Podman detects systemd itself and the image's entrypoint script is skipped. Only the script's Synology overrides (`HARDWARE_PLATFORM`) depend on it; the rest of the setup runs as `uos-setup.service` either way.
 
 ### VyOS
 
@@ -68,43 +69,6 @@ VyOS stops containers with `podman stop -t 5`, which kills PostgreSQL and MongoD
 ExecStop=
 ExecStop=/usr/bin/podman stop --ignore --cidfile %t/%n.cid -t 120
 TimeoutStopSec=150
-```
-
-## Home Assistant
-
-1. In Home Assistant, go to **[Settings → Apps → App store](https://my.home-assistant.io/redirect/supervisor_store/)**, click **⋮ → Repositories**, fill in `https://github.com/antoncuranz/unifi-os-server`, and click **Add → Close**. Or click the **Add repository** button below, then click **Add → Close**.
-
-   [![Open your Home Assistant instance and show the add app repository dialog with a specific repository URL pre-filled.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fantoncuranz%2Funifi-os-server)
-
-1. Click the **UniFi OS Server** app, click **Install**, and wait until it's installed.
-1. Optionally, set **UOS_SYSTEM_IP** on the **Configuration** tab. If left empty, the app uses Home Assistant's IP address.
-1. On the **Info** tab, click **Start**, wait a few minutes, and click **Open Web UI**.
-
-For storage, ports, and security notes, see [ha-app/DOCS.md](ha-app/DOCS.md).
-
-## Kubernetes
-
-See [kubernetes](https://github.com/antoncuranz/unifi-os-server/tree/main/kubernetes)
-
-Deployment example uses [ingress-nginx](https://github.com/kubernetes/ingress-nginx) for the ingress and [longhorn](https://github.com/longhorn/longhorn) for storage.
-
-Your ingress controller must be modified to accept extra ports. For example, `ingress-nginx` Helm values:
-
-```yaml
-tcp:
-  9543: "unifi/unifi-os-server-id-hub-svc:9543" # Optional
-  6789: "unifi/unifi-os-server-mobile-speedtest-svc:6789" # Optional
-  8080: "unifi/unifi-os-server-communication-svc:8080"
-  8444: "unifi/unifi-os-server-hotspot-secured-svc:8444" # Optional
-  28082: "unifi/unifi-os-server-support-files-svc:28082" # Optional
-  5671: "unifi/unifi-os-server-aqmps-svc:5671" # Optional
-  8880: "unifi/unifi-os-server-hotspot-redirect-0-svc:8880" # Optional
-  8881: "unifi/unifi-os-server-hotspot-redirect-1-svc:8881" # Optional
-  8882: "unifi/unifi-os-server-hotspot-redirect-2-svc:8882" # Optional
-udp:
-  3478: "unifi/unifi-os-server-stun-svc:3478" # Optional
-  5514: "unifi/unifi-os-server-syslog-svc:5514" # Optional
-  10001: "unifi/unifi-os-server-discovery-svc:10001"
 ```
 
 # Parameters
@@ -155,7 +119,7 @@ Overrides your detected hardware platform. Accepted values are: `synology`.
 
 Ubiquiti does not publish a container image. Its Linux installer is an executable with a ZIP archive appended, and that archive contains the image Ubiquiti runs, as `image.tar` in OCI layout. The [release check](.github/workflows/release-check.yaml) verifies the installer against the SHA-256 from Ubiquiti's firmware API, unpacks `image.tar` without running the installer and copies it unchanged to `ghcr.io/antoncuranz/uosserver`. Its manifest digest is the one in the installer.
 
-The `unifi-os-server` image builds on it with directory fixes, configuration through environment variables, migrations, and the setup that lets it run under Docker, Podman, Kubernetes and Home Assistant.
+The `unifi-os-server` image builds on it with directory fixes, configuration through environment variables, migrations, and the setup that lets it run under Podman and Docker.
 
 ## Why does the container need specific settings for cgroup and tmpfs?
 

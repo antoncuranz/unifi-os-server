@@ -2,7 +2,7 @@
 
 # Broadcast device discovery from 10002 to 10001 on loopback so uos-discovery-client receives it
 # Docker forwards published ports as unicast, which only reaches one of the 10001 listeners
-# Usage: uos-discovery-forwarder [listen port] [target host:port], Kubernetes uses it as a host network relay
+# Usage: uos-discovery-forwarder [listen port] [target host:port]
 
 use strict;
 use warnings;

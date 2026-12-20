@@ -131,7 +131,7 @@ if [ ! -f /persistent/.migrated60 ]; then
 fi
 
 # Log v5 mounts that are no longer needed
-if [[ -f /persistent/.migrated60 && -z "${SUPERVISOR_TOKEN:-}" ]]; then
+if [ -f /persistent/.migrated60 ]; then
     for dir in /var/lib/unifi /var/lib/mongodb; do
         if mountpoint -q "$dir" && [ -z "$(ls -A "$dir")" ]; then
             echo "$dir is no longer used, its mount can be removed"

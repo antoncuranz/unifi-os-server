@@ -33,7 +33,7 @@ Before=sysinit.target
 Type=oneshot
 RemainAfterExit=yes
 # Units only see the container environment that is passed on explicitly.
-PassEnvironment=UOS_SYSTEM_IP UOS_UUID HARDWARE_PLATFORM APP_VERSION APP_MODEL PRODUCT_NAME SUPERVISOR_TOKEN
+PassEnvironment=UOS_SYSTEM_IP UOS_UUID HARDWARE_PLATFORM APP_VERSION APP_MODEL PRODUCT_NAME
 ExecStart=/usr/local/sbin/uos-setup
 
 [Install]
@@ -74,7 +74,7 @@ EOF
 
 RUN ["systemctl", "enable", "uos-setup.service", "uos-discovery-forwarder.service", "uos-reinstall-apps.service"]
 
-# Docker, Kubernetes and Home Assistant start here. With Podman, use
+# Docker starts here. With Podman, use
 # --systemd=always or set the entrypoint to /sbin/init: Podman then provides
 # a private writable cgroup and the tmpfs mounts itself, so the container
 # needs no extra privileges.
