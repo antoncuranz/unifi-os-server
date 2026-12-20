@@ -1,7 +1,7 @@
 ---
 services:
   unifi-os-server:
-    image: ghcr.io/lemker/unifi-os-server:latest
+    image: ghcr.io/antoncuranz/unifi-os-server:latest
     container_name: unifi-os-server
     cgroup: host
     pids_limit: 65536

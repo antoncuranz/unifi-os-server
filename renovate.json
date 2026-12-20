@@ -25,7 +25,7 @@
     {
       "description": "Bump the app as soon as a release image is published",
       "matchManagers": ["custom.regex"],
-      "matchPackageNames": ["ghcr.io/lemker/unifi-os-server"],
+      "matchPackageNames": ["ghcr.io/antoncuranz/unifi-os-server"],
       "minimumReleaseAge": null,
       "commitMessageTopic": "Home Assistant app",
       "commitMessageExtra": "to {{newValue}}"

@@ -1,9 +1,9 @@
 name: UniFi OS Server
 version: "v2.0.0"
 slug: unifi_os_server
-image: ghcr.io/lemker/unifi-os-server
+image: ghcr.io/antoncuranz/unifi-os-server
 description: UniFi OS Server in Home Assistant
-url: https://github.com/lemker/unifi-os-server
+url: https://github.com/antoncuranz/unifi-os-server
 homeassistant: "2026.8.0"
 arch:
   - amd64

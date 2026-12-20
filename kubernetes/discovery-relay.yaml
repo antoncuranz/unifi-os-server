@@ -21,7 +21,7 @@ spec:
       terminationGracePeriodSeconds: 5
       containers:
         - name: discovery-relay
-          image: ghcr.io/lemker/unifi-os-server:latest
+          image: ghcr.io/antoncuranz/unifi-os-server:latest
           command:
             - /usr/local/sbin/uos-discovery-forwarder
             - "10001"
