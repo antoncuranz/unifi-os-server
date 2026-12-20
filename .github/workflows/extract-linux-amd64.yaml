@@ -6,6 +6,9 @@ on:
       UOS_DOWNLOAD:
         required: true
         type: string
+      UOS_SHA256:
+        required: true
+        type: string
     outputs:
       PODMAN_IMAGE_TAG:
         description: "Tag for uosserver"
@@ -16,54 +19,64 @@ on:
         description: "UniFi OS Server download URL"
         required: true
         type: string
+      UOS_SHA256:
+        description: "SHA-256 of the installer from the firmware API"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
 
 env:
-  REGISTRY_USER: ${{ github.actor }}
-  REGISTRY_PASSWORD: ${{ github.token }}
   REGISTRY: ghcr.io
   REPO_OWNER: ${{ github.repository_owner }}
+  ARCH: amd64
 
 jobs:
   extract-image:
+    # The installer is not executed, so any runner architecture works.
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     outputs:
-      PODMAN_IMAGE_TAG: ${{ steps.tag.outputs.PODMAN_IMAGE_TAG }}
-  
+      PODMAN_IMAGE_TAG: ${{ steps.extract.outputs.PODMAN_IMAGE_TAG }}
+
     steps:
-      - name: Install UniFi OS Server
+      - name: Download and verify the installer
+        env:
+          UOS_DOWNLOAD: ${{ inputs.UOS_DOWNLOAD }}
+          UOS_SHA256: ${{ inputs.UOS_SHA256 }}
         run: |
-          mkdir -p /home/runner/.config/containers
-          chmod 755 /home/runner /home/runner/.config /home/runner/.config/containers
-          touch /home/runner/.config/containers/storage.conf
-          chmod 755 /home/runner/.config/containers/storage.conf
-          curl -o unifi-os-server "${{ inputs.UOS_DOWNLOAD }}"
-          sudo chmod +x unifi-os-server
-          echo "y" | sudo ./unifi-os-server
-      
-      - name: Get uosserver image for runner
-        run: |
-          mkdir -p /home/runner/.local/share/containers/storage/overlay
-          sudo cp -a /home/uosserver/.local/share/containers/storage/overlay/. /home/runner/.local/share/containers/storage/overlay/
-          mkdir -p /home/runner/.local/share/containers/storage/overlay-images
-          sudo cp -a /home/uosserver/.local/share/containers/storage/overlay-images/. /home/runner/.local/share/containers/storage/overlay-images/
-          mkdir -p /home/runner/.local/share/containers/storage/overlay-layers
-          sudo cp -a /home/uosserver/.local/share/containers/storage/overlay-layers/. /home/runner/.local/share/containers/storage/overlay-layers/
-          sudo chown -R runner:runner /home/runner/.local/share/containers/storage
-          podman images
+          curl -fsSL -o unifi-os-server "$UOS_DOWNLOAD"
+          echo "$UOS_SHA256  unifi-os-server" | sha256sum --check --strict
 
-      - name: Login to GHCR
-        uses: redhat-actions/podman-login@4c93cb1ea36b10156ea541570dc69bc04dffe10e # v1.1.2
-        with:
-          username: ${{ env.REGISTRY_USER }}
-          password: ${{ env.REGISTRY_PASSWORD }}
-          registry: ${{ env.REGISTRY }}
-      
-      - name: Upload uosserver image
-        id: tag
+      - name: Extract the uosserver image
+        id: extract
         run: |
-          PODMAN_IMAGE_TAG=$(podman images uosserver --noheading | awk '{print $2}')
-          PODMAN_IMAGE_ID=$(podman images uosserver --noheading | awk '{print $3}')
-          podman push $PODMAN_IMAGE_ID $REGISTRY/$REPO_OWNER/uosserver:$PODMAN_IMAGE_TAG-linux-amd64
+          # The installer is an ELF binary with a ZIP archive appended. Its
+          # image.tar entry is the uosserver image in OCI layout, which the
+          # installer would otherwise load into Podman.
+          python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extract("image.tar")' unifi-os-server
 
+          INDEX=$(tar -xOf image.tar index.json)
+          IMAGE_ARCH=$(jq -r '.manifests[0].platform.architecture' <<< "$INDEX")
+          if [ "$(jq '.manifests | length' <<< "$INDEX")" -ne 1 ] || [ "$IMAGE_ARCH" != "$ARCH" ]; then
+            echo "Expected one $ARCH image, found: $INDEX" >&2
+            exit 1
+          fi
+
+          PODMAN_IMAGE_TAG=$(jq -r '.manifests[0].annotations["org.opencontainers.image.ref.name"]' <<< "$INDEX")
+          echo "Found uosserver:$PODMAN_IMAGE_TAG ($(jq -r '.manifests[0].digest' <<< "$INDEX"))"
           echo "PODMAN_IMAGE_TAG=$PODMAN_IMAGE_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Upload uosserver image
+        env:
+          PODMAN_IMAGE_TAG: ${{ steps.extract.outputs.PODMAN_IMAGE_TAG }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_PASSWORD: ${{ github.token }}
+        run: |
+          # Copy the image as shipped, so its manifest digest matches the installer.
+          skopeo copy --preserve-digests \
+            --dest-creds "$REGISTRY_USER:$REGISTRY_PASSWORD" \
+            oci-archive:image.tar \
+            "docker://$REGISTRY/$REPO_OWNER/uosserver:$PODMAN_IMAGE_TAG-linux-$ARCH"

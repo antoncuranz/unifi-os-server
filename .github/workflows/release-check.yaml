@@ -5,6 +5,11 @@ on:
   schedule:
     - cron: "27 * * * *"
 
+permissions:
+  contents: write
+  packages: write
+  pull-requests: write
+
 jobs:
   release-check:
     runs-on: ubuntu-26.04
@@ -13,6 +18,8 @@ jobs:
       UOS_VERSION: ${{ steps.version.outputs.UOS_VERSION }}
       UOS_DOWNLOAD_AMD64: ${{ steps.version.outputs.UOS_DOWNLOAD_AMD64 }}
       UOS_DOWNLOAD_ARM64: ${{ steps.version.outputs.UOS_DOWNLOAD_ARM64 }}
+      UOS_SHA256_AMD64: ${{ steps.version.outputs.UOS_SHA256_AMD64 }}
+      UOS_SHA256_ARM64: ${{ steps.version.outputs.UOS_SHA256_ARM64 }}
       RELEASED: ${{ steps.release.outputs.released }}
   
     steps:
@@ -35,9 +42,12 @@ jobs:
           UOS_VERSION=$(jq -r '._embedded.firmware[0].version // empty' linux-amd64.json | sed 's/^v//')
           UOS_DOWNLOAD_AMD64=$(jq -r '._embedded.firmware[0]._links.data.href // empty' linux-amd64.json)
           UOS_DOWNLOAD_ARM64=$(jq -r '._embedded.firmware[0]._links.data.href // empty' linux-arm64.json)
+          UOS_SHA256_AMD64=$(jq -r '._embedded.firmware[0].sha256_checksum // empty' linux-amd64.json)
+          UOS_SHA256_ARM64=$(jq -r '._embedded.firmware[0].sha256_checksum // empty' linux-arm64.json)
 
-          if [ -z "$UOS_VERSION" ] || [ -z "$UOS_DOWNLOAD_AMD64" ] || [ -z "$UOS_DOWNLOAD_ARM64" ]; then
-            echo "Missing version or download URL in JSON" >&2
+          if [ -z "$UOS_VERSION" ] || [ -z "$UOS_DOWNLOAD_AMD64" ] || [ -z "$UOS_DOWNLOAD_ARM64" ] \
+            || [ -z "$UOS_SHA256_AMD64" ] || [ -z "$UOS_SHA256_ARM64" ]; then
+            echo "Missing version, download URL or checksum in JSON" >&2
             exit 1
           fi
           
@@ -50,6 +60,8 @@ jobs:
           echo "UOS_VERSION=$UOS_VERSION" >> $GITHUB_OUTPUT
           echo "UOS_DOWNLOAD_AMD64=$UOS_DOWNLOAD_AMD64" >> $GITHUB_OUTPUT
           echo "UOS_DOWNLOAD_ARM64=$UOS_DOWNLOAD_ARM64" >> $GITHUB_OUTPUT
+          echo "UOS_SHA256_AMD64=$UOS_SHA256_AMD64" >> $GITHUB_OUTPUT
+          echo "UOS_SHA256_ARM64=$UOS_SHA256_ARM64" >> $GITHUB_OUTPUT
 
           # Print variables
           echo "UOS_VERSION=$UOS_VERSION"
@@ -86,6 +98,7 @@ jobs:
     uses: ./.github/workflows/extract-linux-amd64.yaml
     with:
       UOS_DOWNLOAD: ${{ needs.release-check.outputs.UOS_DOWNLOAD_AMD64 }}
+      UOS_SHA256: ${{ needs.release-check.outputs.UOS_SHA256_AMD64 }}
 
   extract-linux-arm64:
     needs: release-check
@@ -93,6 +106,7 @@ jobs:
     uses: ./.github/workflows/extract-linux-arm64.yaml
     with:
       UOS_DOWNLOAD: ${{ needs.release-check.outputs.UOS_DOWNLOAD_ARM64 }}
+      UOS_SHA256: ${{ needs.release-check.outputs.UOS_SHA256_ARM64 }}
 
   build-uosserver:
     needs: [release-check, extract-linux-amd64, extract-linux-arm64]
