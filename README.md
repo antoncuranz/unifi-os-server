@@ -10,7 +10,7 @@ This is a fork of [lemker/unifi-os-server](https://github.com/lemker/unifi-os-se
 - It runs under Podman without privileges, for example as a [VyOS](#vyos) container. See [Podman](#podman).
 - It extracts the `uosserver` base image from Ubiquiti's installer itself instead of using lemker's. See [What is the difference between images?](#what-is-the-difference-between-images)
 - It is built for amd64 only.
-- It drops the Home Assistant app, the Kubernetes manifests and the Synology support.
+- It drops the Home Assistant app, the Kubernetes manifests, the Synology support and the patch that hides the UniFi OS update in the UI. Update UniFi OS by pulling a new image.
 
 > The **UniFi OS Server is the new standard for self-hosting UniFi**, replacing the legacy UniFi Network Server. While the Network Server provided basic hosting functionality, it lacked support for key UniFi OS features like Organizations, IdP Integration, or Site Magic SD-WAN. With a fully unified operating system, UniFi OS Server now delivers the same management experience as UniFi-native–including CloudKeys, Cloud Gateways, and Official UniFi Hosting–and is fully compatible with Site Manager for centralized, multi-site control.
 >
