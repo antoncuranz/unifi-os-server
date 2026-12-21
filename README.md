@@ -3,13 +3,14 @@
 <a href="https://github.com/antoncuranz/unifi-os-server/pkgs/container/unifi-os-server"><img src="https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fgithub.com%2Fantoncuranz%2Funifi-os-server%2Fpkgs%2Fcontainer%2Funifi-os-server&search=(%3Fs)%3Cspan%5B%5E%3E%5D*%3E%5Cs*Total%5Cs%2Bdownloads%5Cs*%3C%2Fspan%3E.*%3F%3Ch3%5B%5E%3E%5D*%3E%5Cs*(%5B0-9%5D%5B0-9.%2C%5D*%5Cs*%5BKM%5D%3F)%5Cs*%3C%2Fh3%3E&replace=%241&logo=github&label=Downloads&cacheSeconds=3600"></a>
 <a href="https://github.com/antoncuranz/unifi-os-server/actions/workflows/build-image.yaml"><img src="https://img.shields.io/github/actions/workflow/status/antoncuranz/unifi-os-server/build-image.yaml?logo=githubactions&logoColor=white&label=Actions"></a>
 
-Run [UniFi OS Server](https://blog.ui.com/article/introducing-unifi-os-server) directly in Podman or Docker.
+Run [UniFi OS Server](https://blog.ui.com/article/introducing-unifi-os-server) in Podman.
 
 This is a fork of [lemker/unifi-os-server](https://github.com/lemker/unifi-os-server). It differs in these ways:
 
 - It runs under Podman without privileges, for example as a [VyOS](#vyos) container. See [Podman](#podman).
 - It extracts the `uosserver` base image from Ubiquiti's installer itself instead of using lemker's. See [What is the difference between images?](#what-is-the-difference-between-images)
 - It is built for amd64 only.
+- It supports Podman only and drops the Docker Compose example.
 - It drops the Home Assistant app, the Kubernetes manifests, the Synology support and the patch that hides the UniFi OS update in the UI. Update UniFi OS by pulling a new image.
 - It drops the migrations from lemker's v5 images; start with fresh volumes or restore a UniFi backup.
 - It drops device discovery on UDP 10001. Adopt devices with `set-inform` or DHCP option 43 pointing at `UOS_SYSTEM_IP`.
@@ -19,10 +20,6 @@ This is a fork of [lemker/unifi-os-server](https://github.com/lemker/unifi-os-se
 > <https://help.ui.com/hc/en-us/articles/34210126298775-Self-Hosting-UniFi>
 
 # Installation
-
-## Docker Compose
-
-See [docker-compose.yaml](https://github.com/antoncuranz/unifi-os-server/blob/main/docker-compose.yaml)
 
 ## Podman
 
@@ -112,13 +109,13 @@ Set UniFi OS Server hostname (recommended) or IP address for inform. To adopt de
 
 Ubiquiti does not publish a container image. Its Linux installer is an executable with a ZIP archive appended, and that archive contains the image Ubiquiti runs, as `image.tar` in OCI layout. The [release check](.github/workflows/release-check.yaml) verifies the installer against the SHA-256 from Ubiquiti's firmware API, unpacks `image.tar` without running the installer and copies it unchanged to `ghcr.io/antoncuranz/uosserver`. Its manifest digest is the one in the installer.
 
-The `unifi-os-server` image builds on it with directory fixes, configuration through environment variables, and the setup that lets it run under Podman and Docker.
+The `unifi-os-server` image builds on it with directory fixes, configuration through environment variables, and the setup that lets it run under Podman.
 
-## Why does the container need specific settings for cgroup and tmpfs?
+## Why does the container need systemd mode?
 
 UniFi OS Server runs every component as a systemd service, with systemd as the container's init. systemd needs a writable cgroup to create a group per service and apply its memory limits, and expects tmpfs on `/run` and `/tmp`.
 
-Podman provides both when systemd is the container's command; see [Podman](#podman). Docker cannot give a container its own writable cgroup, so the Docker Compose example mounts the host's `/sys/fs/cgroup` read-write instead.
+Podman provides both when systemd is the container's command; see [Podman](#podman). Docker has no such mode and would need the host's `/sys/fs/cgroup` mounted read-write, so this fork supports Podman only.
 
 # Legal
 

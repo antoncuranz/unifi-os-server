@@ -2,7 +2,6 @@ FROM ghcr.io/antoncuranz/uosserver:afd1c817e292
 
 LABEL org.opencontainers.image.source="https://github.com/antoncuranz/unifi-os-server"
 
-ENV container="docker"
 ENV APP_VERSION="6.0.24"
 ENV APP_MODEL="UOSSERVER"
 ENV PRODUCT_NAME="UniFi OS Server"
@@ -38,6 +37,5 @@ RUN ["systemctl", "enable", "uos-setup.service"]
 
 # systemd runs as PID 1. Podman recognises /sbin/init and runs the container
 # in systemd mode: a private writable cgroup and the tmpfs mounts systemd
-# needs, without extra privileges. Docker needs the host cgroup instead; see
-# docker-compose.yaml.
+# needs, without extra privileges.
 ENTRYPOINT ["/sbin/init"]
