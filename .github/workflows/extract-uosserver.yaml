@@ -1,4 +1,4 @@
-name: Extract image for linux-arm64
+name: Extract the uosserver image
 
 on:
   workflow_call:
@@ -31,7 +31,7 @@ permissions:
 env:
   REGISTRY: ghcr.io
   REPO_OWNER: ${{ github.repository_owner }}
-  ARCH: arm64
+  ARCH: amd64
 
 jobs:
   extract-image:
@@ -79,4 +79,4 @@ jobs:
           skopeo copy --preserve-digests \
             --dest-creds "$REGISTRY_USER:$REGISTRY_PASSWORD" \
             oci-archive:image.tar \
-            "docker://$REGISTRY/$REPO_OWNER/uosserver:$PODMAN_IMAGE_TAG-linux-$ARCH"
+            "docker://$REGISTRY/$REPO_OWNER/uosserver:$PODMAN_IMAGE_TAG"

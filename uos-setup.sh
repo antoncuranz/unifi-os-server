@@ -1,8 +1,7 @@
 #!/bin/bash
 
 # Prepare UniFi OS Server state. Runs as uos-setup.service before the UniFi
-# services start, whether the container starts with uos-entrypoint.sh or
-# directly with /sbin/init.
+# services start.
 
 # Expected by /usr/sbin/bootup-invoker
 if [ ! -d "/persistent/.config" ]; then
@@ -25,15 +24,8 @@ if [ ! -f /data/uos_uuid ]; then
     fi
 fi
 
-ARCH="$(dpkg --print-architecture)"
-if [ "$ARCH" == "amd64" ]; then
-    FIRMWARE_PLATFORM=linux-x64
-elif [ "$ARCH" == "arm64" ]; then
-    FIRMWARE_PLATFORM=linux-arm64
-else
-    echo "FIRMWARE_PLATFORM not found for $ARCH"
-    exit 1
-fi
+# The image is built for amd64 only
+FIRMWARE_PLATFORM=linux-x64
 
 echo "Setting FIRMWARE_PLATFORM to $FIRMWARE_PLATFORM"
 echo "Setting PRODUCT_NAME to $PRODUCT_NAME"

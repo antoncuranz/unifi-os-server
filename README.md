@@ -5,11 +5,12 @@
 
 Run [UniFi OS Server](https://blog.ui.com/article/introducing-unifi-os-server) directly in Podman or Docker.
 
-This is a fork of [lemker/unifi-os-server](https://github.com/lemker/unifi-os-server). It differs in three ways:
+This is a fork of [lemker/unifi-os-server](https://github.com/lemker/unifi-os-server). It differs in these ways:
 
 - It runs under Podman without privileges, for example as a [VyOS](#vyos) container. See [Podman](#podman).
 - It extracts the `uosserver` base image from Ubiquiti's installer itself instead of using lemker's. See [What is the difference between images?](#what-is-the-difference-between-images)
-- It drops the Home Assistant app and the Kubernetes manifests.
+- It is built for amd64 only.
+- It drops the Home Assistant app, the Kubernetes manifests and the Synology support.
 
 > The **UniFi OS Server is the new standard for self-hosting UniFi**, replacing the legacy UniFi Network Server. While the Network Server provided basic hosting functionality, it lacked support for key UniFi OS features like Organizations, IdP Integration, or Site Magic SD-WAN. With a fully unified operating system, UniFi OS Server now delivers the same management experience as UniFi-native–including CloudKeys, Cloud Gateways, and Official UniFi Hosting–and is fully compatible with Site Manager for centralized, multi-site control.
 >
@@ -23,11 +24,10 @@ See [docker-compose.yaml](https://github.com/antoncuranz/unifi-os-server/blob/ma
 
 ## Podman
 
-Run systemd as the container's init. Podman then gives the container its own writable cgroup, mounts tmpfs on `/run`, `/run/lock`, `/tmp` and `/var/log/journal`, and stops it with the signal systemd expects. No `--privileged`, added capabilities or host cgroup mount are needed:
+The image's entrypoint is `/sbin/init`, so Podman runs it in systemd mode by default. Podman then gives the container its own writable cgroup, mounts tmpfs on `/run`, `/run/lock`, `/tmp` and `/var/log/journal`, and stops it with the signal systemd expects. No `--privileged`, added capabilities or host cgroup mount are needed:
 
 ```sh
 podman run -d --name unifi-os-server \
-  --systemd=always \
   --pids-limit 65536 \
   --tmpfs /var/opt/unifi/tmp:size=64m \
   -e UOS_SYSTEM_IP=unifi.example.com \
@@ -42,15 +42,12 @@ podman run -d --name unifi-os-server \
 
 Add further ports from the [port table](#ports) as needed. Stop the container with a timeout long enough for systemd to shut its databases down cleanly, which takes about 30–45 seconds: `podman stop -t 120 unifi-os-server`.
 
-With `--entrypoint /sbin/init` instead of `--systemd=always`, Podman detects systemd itself and the image's entrypoint script is skipped. Only the script's Synology overrides (`HARDWARE_PLATFORM`) depend on it; the rest of the setup runs as `uos-setup.service` either way.
-
 ### VyOS
 
-VyOS manages Podman containers but has no `--systemd` option, so set the entrypoint:
+VyOS manages Podman containers, so the image runs in systemd mode there as well:
 
 ```text
 set container name unifi-os-server image ghcr.io/antoncuranz/unifi-os-server:latest
-set container name unifi-os-server entrypoint /sbin/init
 set container name unifi-os-server memory 2048
 set container name unifi-os-server environment UOS_SYSTEM_IP value unifi.example.com
 set container name unifi-os-server network <network> address <address>
@@ -78,7 +75,6 @@ TimeoutStopSec=150
 | Environment | Description |
 |----|----|
 | UOS_SYSTEM_IP | Hostname or IP for UniFi OS Server |
-| HARDWARE_PLATFORM | Manually set hardware platform |
 
 ### UOS_SYSTEM_IP
 
@@ -90,10 +86,6 @@ Set UniFi OS Server hostname (recommended) or IP address for inform. To adopt de
    ```bash
    set-inform http://$UOS_SYSTEM_IP:8080/inform
    ```
-
-### HARDWARE_PLATFORM
-
-Overrides your detected hardware platform. Accepted values are: `synology`.
 
 ## Ports
 

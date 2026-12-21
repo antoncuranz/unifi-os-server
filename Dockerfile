@@ -1,4 +1,4 @@
-FROM ghcr.io/antoncuranz/uosserver:afd1c817e292-multiarch
+FROM ghcr.io/antoncuranz/uosserver:afd1c817e292
 
 LABEL org.opencontainers.image.source="https://github.com/antoncuranz/unifi-os-server"
 
@@ -16,12 +16,10 @@ RUN ["bash", "-c", "bash /tmp/uos-patch-ui.sh && rm /tmp/uos-patch-ui.sh"]
 
 COPY uos-discovery-forwarder.pl /usr/local/sbin/uos-discovery-forwarder
 COPY uos-setup.sh /usr/local/sbin/uos-setup
-COPY uos-entrypoint.sh /root/uos-entrypoint.sh
 
-RUN ["chmod", "+x", "/usr/local/sbin/uos-discovery-forwarder", "/usr/local/sbin/uos-setup", "/root/uos-entrypoint.sh"]
+RUN ["chmod", "+x", "/usr/local/sbin/uos-discovery-forwarder", "/usr/local/sbin/uos-setup"]
 
-# Prepare state before the UniFi services start. A unit rather than the
-# entrypoint, so the container can also start with /sbin/init as its command.
+# Prepare state before the UniFi services start.
 RUN cat > /etc/systemd/system/uos-setup.service <<'EOF'
 [Unit]
 Description=Prepare UniFi OS Server state
@@ -33,7 +31,7 @@ Before=sysinit.target
 Type=oneshot
 RemainAfterExit=yes
 # Units only see the container environment that is passed on explicitly.
-PassEnvironment=UOS_SYSTEM_IP UOS_UUID HARDWARE_PLATFORM APP_VERSION APP_MODEL PRODUCT_NAME
+PassEnvironment=UOS_SYSTEM_IP UOS_UUID APP_VERSION APP_MODEL PRODUCT_NAME
 ExecStart=/usr/local/sbin/uos-setup
 
 [Install]
@@ -74,8 +72,8 @@ EOF
 
 RUN ["systemctl", "enable", "uos-setup.service", "uos-discovery-forwarder.service", "uos-reinstall-apps.service"]
 
-# Docker starts here. With Podman, use
-# --systemd=always or set the entrypoint to /sbin/init: Podman then provides
-# a private writable cgroup and the tmpfs mounts itself, so the container
-# needs no extra privileges.
-ENTRYPOINT ["/root/uos-entrypoint.sh"]
+# systemd runs as PID 1. Podman recognises /sbin/init and runs the container
+# in systemd mode: a private writable cgroup and the tmpfs mounts systemd
+# needs, without extra privileges. Docker needs the host cgroup instead; see
+# docker-compose.yaml.
+ENTRYPOINT ["/sbin/init"]
