@@ -11,6 +11,8 @@ This is a fork of [lemker/unifi-os-server](https://github.com/lemker/unifi-os-se
 - It extracts the `uosserver` base image from Ubiquiti's installer itself instead of using lemker's. See [What is the difference between images?](#what-is-the-difference-between-images)
 - It is built for amd64 only.
 - It drops the Home Assistant app, the Kubernetes manifests, the Synology support and the patch that hides the UniFi OS update in the UI. Update UniFi OS by pulling a new image.
+- It drops the migrations from lemker's v5 images; start with fresh volumes or restore a UniFi backup.
+- It drops device discovery on UDP 10001. Adopt devices with `set-inform` or DHCP option 43 pointing at `UOS_SYSTEM_IP`.
 
 > The **UniFi OS Server is the new standard for self-hosting UniFi**, replacing the legacy UniFi Network Server. While the Network Server provided basic hosting functionality, it lacked support for key UniFi OS features like Organizations, IdP Integration, or Site Magic SD-WAN. With a fully unified operating system, UniFi OS Server now delivers the same management experience as UniFi-native–including CloudKeys, Cloud Gateways, and Official UniFi Hosting–and is fully compatible with Site Manager for centralized, multi-site control.
 >
@@ -36,7 +38,7 @@ podman run -d --name unifi-os-server \
   -v /path/to/unifi-os-server/data:/data \
   -v /path/to/unifi-os-server/srv:/srv \
   -v /path/to/unifi-os-server/etc-rabbitmq-ssl:/etc/rabbitmq/ssl \
-  -p 11443:443 -p 8080:8080 -p 3478:3478/udp -p 10001:10002/udp \
+  -p 11443:443 -p 8080:8080 -p 3478:3478/udp \
   ghcr.io/antoncuranz/unifi-os-server:latest
 ```
 
@@ -98,7 +100,6 @@ Set UniFi OS Server hostname (recommended) or IP address for inform. To adopt de
 | TCP | 8444 | Ingress | Secure Portal for Hotspot |
 | UDP | 3478 | Both | STUN for device adoption and communication *(also required for Remote Management)* |
 | UDP | 5514 | Ingress | Remote syslog capture |
-| UDP | 10001 | Ingress | Device discovery during adoption |
 | TCP | 28082 | Ingress | Device support files download |
 | TCP | 5671 | Ingress | AQMPS |
 | TCP | 8880 | Ingress | Hotspot portal redirection (HTTP) |
@@ -111,7 +112,7 @@ Set UniFi OS Server hostname (recommended) or IP address for inform. To adopt de
 
 Ubiquiti does not publish a container image. Its Linux installer is an executable with a ZIP archive appended, and that archive contains the image Ubiquiti runs, as `image.tar` in OCI layout. The [release check](.github/workflows/release-check.yaml) verifies the installer against the SHA-256 from Ubiquiti's firmware API, unpacks `image.tar` without running the installer and copies it unchanged to `ghcr.io/antoncuranz/uosserver`. Its manifest digest is the one in the installer.
 
-The `unifi-os-server` image builds on it with directory fixes, configuration through environment variables, migrations, and the setup that lets it run under Podman and Docker.
+The `unifi-os-server` image builds on it with directory fixes, configuration through environment variables, and the setup that lets it run under Podman and Docker.
 
 ## Why does the container need specific settings for cgroup and tmpfs?
 

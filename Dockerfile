@@ -11,10 +11,9 @@ STOPSIGNAL SIGRTMIN+3
 
 RUN ["systemctl", "mask", "getty.target", "getty@.service", "serial-getty@.service", "console-getty.service", "container-getty@.service"]
 
-COPY uos-discovery-forwarder.pl /usr/local/sbin/uos-discovery-forwarder
 COPY uos-setup.sh /usr/local/sbin/uos-setup
 
-RUN ["chmod", "+x", "/usr/local/sbin/uos-discovery-forwarder", "/usr/local/sbin/uos-setup"]
+RUN ["chmod", "+x", "/usr/local/sbin/uos-setup"]
 
 # Prepare state before the UniFi services start.
 RUN cat > /etc/systemd/system/uos-setup.service <<'EOF'
@@ -35,39 +34,7 @@ ExecStart=/usr/local/sbin/uos-setup
 WantedBy=sysinit.target
 EOF
 
-# Forward device discovery to uos-discovery-client
-RUN cat > /etc/systemd/system/uos-discovery-forwarder.service <<'EOF'
-[Unit]
-Description=Forward UniFi device discovery to the UniFi OS discovery client
-After=uos-discovery-client.service
-
-[Service]
-ExecStart=/usr/local/sbin/uos-discovery-forwarder
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-# Reinstall apps that uos-setup recorded during the migration to Debian 13
-RUN cat > /etc/systemd/system/uos-reinstall-apps.service <<'EOF'
-[Unit]
-Description=Reinstall UniFi OS apps after migration to Debian 13
-ConditionPathExists=/persistent/.migrated60-apps
-After=unifi-core.service uos-agent.service
-Wants=network-online.target
-
-[Service]
-Type=oneshot
-TimeoutStartSec=30min
-ExecStart=/bin/bash -c 'rm -f /persistent/.migrated60-apps.failed; while read -r app; do uos runnable install "$$app" || echo "$$app" >> /persistent/.migrated60-apps.failed; done < /persistent/.migrated60-apps; if [ -f /persistent/.migrated60-apps.failed ]; then mv -f /persistent/.migrated60-apps.failed /persistent/.migrated60-apps; exit 1; fi; rm -f /persistent/.migrated60-apps'
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-RUN ["systemctl", "enable", "uos-setup.service", "uos-discovery-forwarder.service", "uos-reinstall-apps.service"]
+RUN ["systemctl", "enable", "uos-setup.service"]
 
 # systemd runs as PID 1. Podman recognises /sbin/init and runs the container
 # in systemd mode: a private writable cgroup and the tmpfs mounts systemd

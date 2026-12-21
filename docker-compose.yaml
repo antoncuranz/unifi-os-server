@@ -25,8 +25,6 @@ services:
       - /path/to/unifi-os-server/var-log:/var/log
       - /path/to/unifi-os-server/data:/data
       - /path/to/unifi-os-server/srv:/srv
-      - /path/to/unifi-os-server/var-lib-unifi:/var/lib/unifi
-      - /path/to/unifi-os-server/var-lib-mongodb:/var/lib/mongodb
       - /path/to/unifi-os-server/etc-rabbitmq-ssl:/etc/rabbitmq/ssl
     ports:
       - 11443:443
@@ -36,7 +34,6 @@ services:
       - 8444:8444 # Optional
       - 3478:3478/udp # Optional
       - 5514:5514/udp # Optional
-      - 10001:10002/udp
       - 127.0.0.1:11084:11084 # Optional
       - 5671:5671 # Optional
       - 8880:8880 # Optional
