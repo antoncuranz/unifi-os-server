@@ -1,8 +1,8 @@
-FROM ghcr.io/antoncuranz/uosserver:afd1c817e292
+FROM ghcr.io/antoncuranz/uosserver:9aafbc2b0962
 
 LABEL org.opencontainers.image.source="https://github.com/antoncuranz/unifi-os-server"
 
-ENV APP_VERSION="6.0.24"
+ENV APP_VERSION="6.0.27"
 ENV APP_MODEL="UOSSERVER"
 ENV PRODUCT_NAME="UniFi OS Server"
 
